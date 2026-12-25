@@ -43,6 +43,16 @@ func NewSyncMapWith[M comparable](m ...M) *SyncMap[M] {
 	return NewSyncMapFrom(slices.Values(m))
 }
 
+// syncMapElement converts a key of a SyncMap's underlying sync.Map back to an M. Only M values are stored, but a
+// nil interface is stored as a nil any, which a type assertion to M would reject.
+func syncMapElement[M comparable](key any) M {
+	if key == nil {
+		var zero M
+		return zero
+	}
+	return key.(M)
+}
+
 func (s *SyncMap[M]) Contains(m M) bool {
 	_, ok := s.m.Load(m)
 	return ok
@@ -71,7 +81,7 @@ func (s *SyncMap[M]) Pop() (M, bool) {
 
 	s.m.Range(func(key, _ any) bool {
 		if _, ok = s.m.LoadAndDelete(key); ok {
-			m = key.(M)
+			m = syncMapElement[M](key)
 			return false
 		}
 		return true
@@ -100,7 +110,7 @@ func (s *SyncMap[M]) Cardinality() int {
 // behavior is undefined, as per [sync.Map]'s `Range`.
 func (s *SyncMap[M]) Iterator(yield func(M) bool) {
 	s.m.Range(func(key, _ any) bool {
-		return yield(key.(M))
+		return yield(syncMapElement[M](key))
 	})
 }
 

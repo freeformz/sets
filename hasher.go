@@ -55,7 +55,12 @@ func hashContents[M comparable](h *maphash.Hash, s Set[M]) (canMatch bool) {
 			continue
 		}
 		sub.Reset()
-		maphash.WriteComparable(&sub, m)
+		// WriteComparable panics on a nil interface in Go 1.25 and 1.26 with -tags purego, so write a marker.
+		if any(m) == nil {
+			sub.WriteByte(0)
+		} else {
+			maphash.WriteComparable(&sub, m)
+		}
 		accum ^= sub.Sum64()
 	}
 	maphash.WriteComparable(h, accum)
