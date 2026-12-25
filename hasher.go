@@ -3,6 +3,7 @@ package sets
 import (
 	"hash/maphash"
 	"iter"
+	"reflect"
 	"slices"
 )
 
@@ -18,39 +19,72 @@ import (
 // their implementation or iteration order. Ordered sets that differ only in order therefore hash
 // alike; use EqualOrdered if order matters to you.
 //
-// SetHasher relies on the elements' == relation, as every implementation in this package does. A
-// custom Set implementation whose Contains uses some other equivalence (case-insensitive strings,
-// say) can report two sets as Equal that hash differently, which breaks the maphash.Hasher contract.
+// SetHasher relies on Go's == for element equality. A custom Set that uses a different equivalence
+// (case-insensitive strings, for example) can report two sets as Equal that hash differently, which
+// breaks the maphash.Hasher contract.
+//
+// A set containing an element unequal to itself, such as NaN, compares unequal even to itself.
+// Don't use such sets as keys: a lookup will never find them. Their hashes are stable for a given
+// seed, but only the count of such elements contributes to the hash, so collisions are likely.
+//
+// Hash and Equal panic if given a nil Set or one holding a nil pointer.
 //
 // A set's hash changes when its elements do, so a set must not be modified while it is held in a
 // hash-based data structure: it would no longer be found. Clone it first if it needs to change.
 type SetHasher[M comparable] struct{}
 
-// Hash adds the contents of s to the data hashed by h, in O(n). It reads s only through Iterator, so
-// it is as safe for concurrent use as the set's own iteration.
+// Hash adds the contents of s to the data hashed by h, at the cost of iterating s and hashing each
+// element. It reads s only through Iterator. Concurrent calls are safe if s supports concurrent
+// iteration and each call has its own maphash.Hash, or access to a shared one is synchronized.
 func (SetHasher[M]) Hash(h *maphash.Hash, s Set[M]) {
+	hashContents(h, s)
+}
+
+// hashContents hashes s and reports whether it can match another set in Distinct.
+func hashContents[M comparable](h *maphash.Hash, s Set[M]) (canMatch bool) {
+	mustNotBeNil(s)
 	var sub maphash.Hash
 	sub.SetSeed(h.Seed())
 
-	// Each element is hashed separately and the results combined with XOR, which is commutative, so
-	// iteration order doesn't affect the result. Elements are unique, so none can cancel another out.
-	var accum uint64
+	// XOR combines the element hashes independently of iteration order.
+	var accum, irreflexive uint64
 	for m := range s.Iterator {
+		// WriteComparable randomizes the hash of values unequal to themselves, so count them instead.
+		if m != m {
+			irreflexive++
+			continue
+		}
 		sub.Reset()
 		maphash.WriteComparable(&sub, m)
 		accum ^= sub.Sum64()
 	}
 	maphash.WriteComparable(h, accum)
+	if irreflexive > 0 {
+		maphash.WriteComparable(h, irreflexive)
+	}
+	return irreflexive == 0
 }
 
 // Equal reports whether x and y contain the same elements. See the package-level Equal function.
 func (SetHasher[M]) Equal(x, y Set[M]) bool {
+	mustNotBeNil(x)
+	mustNotBeNil(y)
 	return Equal(x, y)
+}
+
+// mustNotBeNil panics if s is a nil Set or holds a nil pointer. Some implementations would otherwise
+// treat a nil pointer as an empty set while others would fail obscurely.
+func mustNotBeNil[M comparable](s Set[M]) {
+	if v := reflect.ValueOf(s); !v.IsValid() || v.Kind() == reflect.Pointer && v.IsNil() {
+		panic("sets: SetHasher: nil Set")
+	}
 }
 
 // Distinct returns an iterator over the sets in seq, skipping any set Equal to one already yielded.
 // The first occurrence of each is kept, in the order of seq. Sets are compared as they are by
-// SetHasher, so its limits apply: the sets must not be modified during iteration.
+// SetHasher, so its limits apply: the sets must not be modified during iteration, and consuming the
+// iterator panics on reaching a nil set. A set holding NaN can't be Equal to another, so it is always
+// yielded, without being compared or retained.
 func Distinct[K comparable](seq iter.Seq[Set[K]]) iter.Seq[Set[K]] {
 	return func(yield func(Set[K]) bool) {
 		var hasher SetHasher[K]
@@ -60,15 +94,17 @@ func Distinct[K comparable](seq iter.Seq[Set[K]]) iter.Seq[Set[K]] {
 		for s := range seq {
 			var h maphash.Hash
 			h.SetSeed(seed)
-			hasher.Hash(&h, s)
-			key := h.Sum64()
+			// Storing unmatchable sets with the same hash would lead to quadratic scans.
+			if hashContents(&h, s) {
+				key := h.Sum64()
 
-			// Sets with the same hash aren't necessarily equal.
-			isS := func(other Set[K]) bool { return hasher.Equal(other, s) }
-			if slices.ContainsFunc(seen[key], isS) {
-				continue
+				// Sets with the same hash aren't necessarily equal.
+				isS := func(other Set[K]) bool { return hasher.Equal(other, s) }
+				if slices.ContainsFunc(seen[key], isS) {
+					continue
+				}
+				seen[key] = append(seen[key], s)
 			}
-			seen[key] = append(seen[key], s)
 			if !yield(s) {
 				return
 			}
