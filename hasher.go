@@ -43,25 +43,22 @@ func (SetHasher[M]) Hash(h *maphash.Hash, s Set[M]) {
 // hashContents hashes s and reports whether it can match another set in Distinct.
 func hashContents[M comparable](h *maphash.Hash, s Set[M]) (canMatch bool) {
 	mustNotBeNil(s)
-	var sub maphash.Hash
-	sub.SetSeed(h.Seed())
+	seed := h.Seed()
 
 	// XOR combines the element hashes independently of iteration order.
 	var accum, irreflexive uint64
 	for m := range s.Iterator {
-		// WriteComparable randomizes the hash of values unequal to themselves, so count them instead.
+		// Comparable randomizes the hash of values unequal to themselves, so count them instead.
 		if m != m {
 			irreflexive++
 			continue
 		}
-		sub.Reset()
-		// WriteComparable panics on a nil interface in Go 1.25 and 1.26 with -tags purego, so write a marker.
+		// Comparable panics on a nil interface in Go 1.25 and 1.26 with -tags purego, so hash a marker.
 		if any(m) == nil {
-			sub.WriteByte(0)
+			accum ^= maphash.String(seed, "\x00")
 		} else {
-			maphash.WriteComparable(&sub, m)
+			accum ^= maphash.Comparable(seed, m)
 		}
-		accum ^= sub.Sum64()
 	}
 	maphash.WriteComparable(h, accum)
 	if irreflexive > 0 {
