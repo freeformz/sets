@@ -55,6 +55,14 @@ Sets of types that don't have a JSON equivalent can't be marshaled to and/or fro
 
 All set types implement `sql.Scanner` and `driver.Valuer`, allowing them to be used directly with `database/sql`. Values are stored as JSON arrays.
 
+## Hashing
+
+`sets.SetHasher[M]` hashes and compares sets by their contents, so a set can be an element of a hash-based data structure. It implements the `maphash.Hasher` interface from Go 1.27, though `SetHasher` itself works on any supported Go version. Sets holding the same elements hash alike, whatever their implementation or iteration order, including ordered sets that differ only in order. Don't modify a set while it's held in a hash-based data structure, as its hash changes with its elements. To drop duplicate sets from a sequence, use `sets.Distinct`, which is built on `SetHasher`. See the [Distinct](https://pkg.go.dev/github.com/freeformz/sets#example-Distinct) and [SetHasher](https://pkg.go.dev/github.com/freeformz/sets#example-SetHasher) examples.
+
+`SetHasher` relies on Go's `==` for element equality. Don't use sets containing `NaN` as keys: their hashes are stable for a given seed, but they compare unequal even to themselves, so a lookup will never find them. `sets.Distinct` keeps every occurrence of such sets. Custom sets that use a different equivalence, such as case-insensitive strings, are unsuitable for `SetHasher` because they can compare equal but hash differently.
+
+`SetHasher.Hash` and `SetHasher.Equal` panic if given a nil `Set` or one holding a nil pointer, as does `sets.Distinct` when its sequence yields one.
+
 ## Set Helpers
 
 These helpers work on all Set types, including OrderedSets.
@@ -88,6 +96,7 @@ These helpers work on all Set types, including OrderedSets.
 * `sets.ContainsAll(aSet, elements...)` : Returns true if the set contains all of the provided elements.
 * `sets.ContainsAny(aSet, elements...)` : Returns true if the set contains at least one of the provided elements.
 * `sets.Random(aSet)` : Returns a random element from the set without removing it. Uses indexed access for ordered sets (O(log n) or better for this package's implementations), O(n) for unordered sets.
+* `sets.Distinct(sequenceOfSets)` : Returns an iterator over the sets in the sequence, skipping any set equal to one already seen. Keeps the first occurrence of each. Preserves the input set type: a sequence of `*Map[int]` yields `*Map[int]` values.
 
 ## OrderedSet Helpers
 

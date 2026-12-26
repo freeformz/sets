@@ -274,6 +274,8 @@ func Superset[K comparable](a, b Set[K]) bool {
 // Equal returns true if the two sets contain the same elements.
 // If a implements Equaler, its optimized Equal is used when it can handle b (e.g. two SortedSets
 // compare their sorted backing slices directly).
+//
+// A set containing an element unequal to itself, such as NaN, compares unequal to every set, including itself.
 func Equal[K comparable](a, b Set[K]) bool {
 	if e, ok := a.(Equaler[K]); ok {
 		if eq, ok := e.Equal(b); ok {
@@ -285,7 +287,8 @@ func Equal[K comparable](a, b Set[K]) bool {
 		return false
 	}
 	for k := range a.Iterator {
-		if !b.Contains(k) {
+		// Reject NaN before calling Contains: SortedSet's binary search matches NaN with NaN, unlike ==.
+		if k != k || !b.Contains(k) {
 			return false
 		}
 	}
