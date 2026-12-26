@@ -90,11 +90,13 @@ func mustNotBeNil[M comparable](s Set[M]) {
 // SetHasher, so its limits apply: the sets must not be modified during iteration, and consuming the
 // iterator panics on reaching a nil set. A set holding NaN can't be Equal to another, so it is always
 // yielded, without being compared or retained.
-func Distinct[K comparable](seq iter.Seq[Set[K]]) iter.Seq[Set[K]] {
-	return func(yield func(Set[K]) bool) {
+//
+// The returned iterator preserves the set type of seq: a sequence of *Map[int] yields *Map[int] values.
+func Distinct[K comparable, S Set[K]](seq iter.Seq[S]) iter.Seq[S] {
+	return func(yield func(S) bool) {
 		var hasher SetHasher[K]
 		seed := maphash.MakeSeed()
-		seen := make(map[uint64][]Set[K])
+		seen := make(map[uint64][]S)
 
 		for s := range seq {
 			var h maphash.Hash
@@ -104,7 +106,7 @@ func Distinct[K comparable](seq iter.Seq[Set[K]]) iter.Seq[Set[K]] {
 				key := h.Sum64()
 
 				// Sets with the same hash aren't necessarily equal.
-				isS := func(other Set[K]) bool { return hasher.Equal(other, s) }
+				isS := func(other S) bool { return hasher.Equal(other, s) }
 				if slices.ContainsFunc(seen[key], isS) {
 					continue
 				}

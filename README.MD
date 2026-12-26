@@ -96,7 +96,7 @@ These helpers work on all Set types, including OrderedSets.
 * `sets.ContainsAll(aSet, elements...)` : Returns true if the set contains all of the provided elements.
 * `sets.ContainsAny(aSet, elements...)` : Returns true if the set contains at least one of the provided elements.
 * `sets.Random(aSet)` : Returns a random element from the set without removing it. Uses indexed access for ordered sets (O(log n) or better for this package's implementations), O(n) for unordered sets.
-* `sets.Distinct(sequenceOfSets)` : Returns an iterator over the sets in the sequence, skipping any set equal to one already seen. Keeps the first occurrence of each.
+* `sets.Distinct(sequenceOfSets)` : Returns an iterator over the sets in the sequence, skipping any set equal to one already seen. Keeps the first occurrence of each. Preserves the input set type: a sequence of `*Map[int]` yields `*Map[int]` values.
 
 ## OrderedSet Helpers
 
