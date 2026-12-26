@@ -94,7 +94,6 @@ func mustNotBeNil[M comparable](s Set[M]) {
 // The returned iterator preserves the set type of seq: a sequence of *Map[int] yields *Map[int] values.
 func Distinct[K comparable, S Set[K]](seq iter.Seq[S]) iter.Seq[S] {
 	return func(yield func(S) bool) {
-		var hasher SetHasher[K]
 		seed := maphash.MakeSeed()
 		seen := make(map[uint64][]S)
 
@@ -102,19 +101,23 @@ func Distinct[K comparable, S Set[K]](seq iter.Seq[S]) iter.Seq[S] {
 			var h maphash.Hash
 			h.SetSeed(seed)
 			// Storing unmatchable sets with the same hash would lead to quadratic scans.
-			if hashContents(&h, s) {
-				key := h.Sum64()
-
-				// Sets with the same hash aren't necessarily equal.
-				isS := func(other S) bool { return hasher.Equal(other, s) }
-				if slices.ContainsFunc(seen[key], isS) {
-					continue
-				}
-				seen[key] = append(seen[key], s)
+			if hashContents(&h, s) && !addDistinct(seen, h.Sum64(), s) {
+				continue
 			}
 			if !yield(s) {
 				return
 			}
 		}
 	}
+}
+
+// addDistinct adds s to its hash bucket and reports whether it was new.
+func addDistinct[K comparable, S Set[K]](seen map[uint64][]S, key uint64, s S) bool {
+	var hasher SetHasher[K]
+	isS := func(other S) bool { return hasher.Equal(other, s) }
+	if slices.ContainsFunc(seen[key], isS) {
+		return false
+	}
+	seen[key] = append(seen[key], s)
+	return true
 }

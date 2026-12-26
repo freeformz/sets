@@ -193,6 +193,24 @@ func TestDistinct(t *testing.T) {
 	})
 }
 
+func TestDistinctHashCollision(t *testing.T) {
+	t.Parallel()
+
+	// Force a collision so finding the duplicate requires looking past the first bucket entry.
+	const key = 42
+	seen := make(map[uint64][]*Map[int])
+	first, second := NewWith(1, 2), NewWith(2, 3)
+	if !addDistinct(seen, key, first) || !addDistinct(seen, key, second) {
+		t.Fatal("a hash collision discarded a distinct set")
+	}
+	if addDistinct(seen, key, NewWith(3, 2)) {
+		t.Fatal("accepted a duplicate of the second set")
+	}
+	if got, want := seen[key], []*Map[int]{first, second}; !slices.Equal(got, want) {
+		t.Errorf("bucket = %v, want the first instances %v in order", got, want)
+	}
+}
+
 func TestDistinctIteratesRepeatedly(t *testing.T) {
 	t.Parallel()
 
