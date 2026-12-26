@@ -29,6 +29,10 @@ import (
 //
 // Hash and Equal panic if given a nil Set or one holding a nil pointer.
 //
+// A nil interface is valid as a set element. On Go 1.25 and 1.26 with -tags purego, Hash and
+// Distinct can panic in hash/maphash if an element contains a nil interface in a struct field
+// or array entry. For such elements, build without -tags purego or use Go 1.27 or later.
+//
 // A set's hash changes when its elements do, so a set must not be modified while it is held in a
 // hash-based data structure: it would no longer be found. Clone it first if it needs to change.
 type SetHasher[M comparable] struct{}

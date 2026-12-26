@@ -63,6 +63,8 @@ All set types implement `sql.Scanner` and `driver.Valuer`, allowing them to be u
 
 `SetHasher.Hash` and `SetHasher.Equal` panic if given a nil `Set` or one holding a nil pointer, as does `sets.Distinct` when its sequence yields one.
 
+A nil interface is valid as a set element. On Go 1.25 and 1.26 with `-tags purego`, `SetHasher.Hash` and `sets.Distinct` can panic in `hash/maphash` if a struct or array contains a nil interface, as in the zero value of `struct{ V any }`. For such elements, build without `-tags purego` or use Go 1.27 or later.
+
 ## Set Helpers
 
 These helpers work on all Set types, including OrderedSets.
