@@ -25,9 +25,14 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         WITH_V: true
         DEFAULT_BUMP: patch
+        # A prior squash commit's #none must not suppress this merge's default patch bump.
+        BRANCH_HISTORY: last
 
     - name: Create GitHub release
-      if: steps.tag_version.outputs.new_tag != ''
+      # On #none the tag action returns the existing tag as both old_tag and new_tag.
+      if: >-
+        steps.tag_version.outputs.new_tag != '' &&
+        steps.tag_version.outputs.new_tag != steps.tag_version.outputs.old_tag
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
