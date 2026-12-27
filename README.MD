@@ -59,7 +59,11 @@ All set types implement `sql.Scanner` and `driver.Valuer`, allowing them to be u
 
 `sets.SetHasher[M]` hashes and compares sets by their contents, so a set can be an element of a hash-based data structure. It implements the `maphash.Hasher` interface from Go 1.27, though `SetHasher` itself works on any supported Go version. Sets holding the same elements hash alike, whatever their implementation or iteration order, including ordered sets that differ only in order. Don't modify a set while it's held in a hash-based data structure, as its hash changes with its elements. To drop duplicate sets from a sequence, use `sets.Distinct`, which is built on `SetHasher`. See the [Distinct](https://pkg.go.dev/github.com/freeformz/sets#example-Distinct) and [SetHasher](https://pkg.go.dev/github.com/freeformz/sets#example-SetHasher) examples.
 
-`SetHasher` relies on Go's `==` for element equality. Don't use sets containing `NaN` as keys: their hashes are stable for a given seed, but they compare unequal even to themselves, so a lookup will never find them. `sets.Distinct` keeps every occurrence of such sets. Custom sets that use a different equivalence, such as case-insensitive strings, are unsuitable for `SetHasher` because they can compare equal but hash differently.
+`sets.Distinct` reads its input lazily. Until iteration ends, it retains a reference to the first occurrence of each distinct set that can match a later input. On an unbounded sequence, memory use can keep growing as new distinct sets arrive.
+
+Don't modify input sets or reuse them for new contents during iteration, even after `Distinct` yields them. Changing a yielded set can make a later duplicate appear new. If you need to modify a set `s`, work on a copy made with `s.Clone()`.
+
+`SetHasher` relies on Go's `==` for element equality. Don't use sets containing `NaN` as keys: their hashes are stable for a given seed, but they compare unequal even to themselves, so a lookup will never find them. `sets.Distinct` yields every occurrence of such sets without retaining them. Custom sets that use a different equivalence, such as case-insensitive strings, are unsuitable for `SetHasher` because they can compare equal but hash differently.
 
 `SetHasher.Hash` and `SetHasher.Equal` panic if given a nil `Set` or one holding a nil pointer, as does `sets.Distinct` when its sequence yields one.
 

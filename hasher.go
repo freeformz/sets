@@ -87,12 +87,18 @@ func mustNotBeNil[M comparable](s Set[M]) {
 }
 
 // Distinct returns an iterator over the sets in seq, skipping any set Equal to one already yielded.
-// The first occurrence of each is kept, in the order of seq. Sets are compared as they are by
-// SetHasher, so its limits apply: the sets must not be modified during iteration, and consuming the
-// iterator panics on reaching a nil set. A set holding NaN can't be Equal to another, so it is always
-// yielded, without being compared or retained.
+// It yields the first occurrence of each distinct set in input order and preserves the set type of
+// seq: a sequence of *Map[int] yields *Map[int] values. The limits of SetHasher apply. Iteration
+// panics on reaching a nil set.
 //
-// The returned iterator preserves the set type of seq: a sequence of *Map[int] yields *Map[int] values.
+// Distinct reads seq lazily. Until iteration ends, it retains a reference to the first occurrence
+// of each distinct set that can match a later input. Memory use can grow without bound as new
+// distinct sets arrive. A set containing an element unequal to itself, such as NaN, can never
+// match, so Distinct yields it every time without comparing or retaining it.
+//
+// Do not modify input sets or reuse them for new contents during iteration, even after Distinct
+// yields them. Changing a yielded set can make a later duplicate appear new. Use s.Clone() if you
+// need a mutable copy of s.
 func Distinct[K comparable, S Set[K]](seq iter.Seq[S]) iter.Seq[S] {
 	return func(yield func(S) bool) {
 		seed := maphash.MakeSeed()
