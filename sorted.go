@@ -334,9 +334,9 @@ func (s *SortedSet[M]) Equal(other Set[M]) (bool, bool) {
 	return slices.Equal(s.el, o.el), true
 }
 
-// Disjoint implements Disjointer: when other is also a *SortedSet[M] it reports whether the two
-// sorted backing slices share an element, found by a short-circuiting two-pointer scan, and
-// handled; otherwise it reports false, false. Prefer the package-level Disjoint function, which
+// Disjoint implements Disjointer. When other is also a *SortedSet[M], a short-circuiting
+// two-pointer scan checks whether the two sets have no elements in common under Go's ==.
+// Otherwise it reports false, false. Prefer the package-level [Disjoint] function, which
 // uses this automatically and handles the fallback.
 func (s *SortedSet[M]) Disjoint(other Set[M]) (bool, bool) {
 	o, ok := other.(*SortedSet[M])
@@ -348,10 +348,11 @@ func (s *SortedSet[M]) Disjoint(other Set[M]) (bool, bool) {
 		switch {
 		case cmp.Less(s.el[i], o.el[j]):
 			i++
-		case cmp.Less(o.el[j], s.el[i]):
-			j++
-		default:
+		case s.el[i] == o.el[j]:
 			return false, true
+		default:
+			// The right element is smaller, or both are NaNs and cannot match.
+			j++
 		}
 	}
 	return true, true
@@ -374,7 +375,7 @@ func (s *SortedSet[M]) Subset(other Set[M]) (bool, bool) {
 		for j < len(o.el) && cmp.Less(o.el[j], v) {
 			j++
 		}
-		if j == len(o.el) || cmp.Less(v, o.el[j]) {
+		if j == len(o.el) || v != o.el[j] {
 			return false, true
 		}
 		j++

@@ -67,6 +67,8 @@ All set types implement `sql.Scanner` and `driver.Valuer`, allowing them to be u
 
 These helpers work on all Set types, including OrderedSets.
 
+`Equal`, `Disjoint`, `Subset`, and `Superset` match elements using Go's `==`. The two signed zeros match, but `NaN` never matches, even in two `SortedSet`s. For example, two sets containing only `NaN` are disjoint. This differs from `SortedSet.Contains` and the intersection of two `SortedSet`s, which use ordering and match `NaN` with `NaN`.
+
 * `sets.Elements(aSet)` : Elements of the set as a slice.
 * `sets.AppendSeq(aSet,sequence)` : Append the items in the sequence (an iterator) to the set.
 * `sets.RemoveSeq(aSet,sequence)` : Remove the items in the sequence (an iterator) from the set.
@@ -102,7 +104,7 @@ These helpers work on all Set types, including OrderedSets.
 
 These helpers work on all OrderedSet types.
 
-* `sets.EqualOrdered(aOrderedSet, bOrderedSet)` : Returns true if the two OrderedSets contain the same elements in the same order.
+* `sets.EqualOrdered(aOrderedSet, bOrderedSet)` : Compares elements in order using `cmp.Compare`. Unlike `Equal`, it treats two `NaN`s at the same position as equal.
 * `sets.IsSorted(aOrderedSet)` : Returns true if the OrderedSet is sorted in ascending order.
 * `sets.Reverse(aOrderedSet)` :  Returns a new OrderedSet with the elements in the reverse order of the original OrderedSet.
 * `sets.Sorted(aOrderedSet)` : Return a copy of aOrderedSet with the elements sorted in ascending order. Does not modify the original set.

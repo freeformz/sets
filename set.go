@@ -217,7 +217,8 @@ func SymmetricDifference[K comparable](a, b Set[K]) Set[K] {
 // second return reports whether the receiver handled the operand; on false the caller runs the
 // generic element-wise algorithm, so declining — typically anything but the implementation's own
 // concrete type — is always safe. The method must not modify the receiver or the operand, and
-// when reporting handled it must return the correct answer.
+// when reporting handled it must return the correct answer. Match elements using Go's ==,
+// even if Contains uses ordering equivalence (as SortedSet does for NaN).
 type Equaler[M comparable] interface {
 	// Equal reports whether the receiver and other contain the same elements. The second return
 	// is false if other cannot be answered more efficiently than the generic element-wise
@@ -242,7 +243,14 @@ type Subsetter[M comparable] interface {
 	Subset(other Set[M]) (subset, handled bool)
 }
 
-// Subset returns true if all elements in the first set are also in the second set.
+// predicateContains rejects non-reflexive elements before calling Contains: SortedSet's binary
+// search matches NaN with NaN, unlike ==.
+func predicateContains[K comparable](s Set[K], k K) bool {
+	return k == k && s.Contains(k)
+}
+
+// Subset returns true if every element of a has an equal element in b under Go's ==.
+// A set containing NaN is not a subset of any set, including itself.
 // If a implements Subsetter, its optimized Subset is used when it can handle b (e.g. two
 // SortedSets are compared by a single short-circuiting linear scan).
 func Subset[K comparable](a, b Set[K]) bool {
@@ -255,15 +263,15 @@ func Subset[K comparable](a, b Set[K]) bool {
 		return false
 	}
 	for k := range a.Iterator {
-		if !b.Contains(k) {
+		if !predicateContains(b, k) {
 			return false
 		}
 	}
 	return true
 }
 
-// Superset returns true if all elements in the second set are also in the first set. It is Subset
-// with the operands swapped, so b's Subsetter (if any) accelerates it.
+// Superset returns true if every element of b has an equal element in a under Go's ==.
+// It is [Subset] with the operands swapped, so b's Subsetter (if any) accelerates it.
 func Superset[K comparable](a, b Set[K]) bool {
 	if a.Cardinality() < b.Cardinality() {
 		return false
@@ -271,7 +279,7 @@ func Superset[K comparable](a, b Set[K]) bool {
 	return Subset(b, a)
 }
 
-// Equal returns true if the two sets contain the same elements.
+// Equal returns true if the two sets contain the same elements under Go's ==.
 // If a implements Equaler, its optimized Equal is used when it can handle b (e.g. two SortedSets
 // compare their sorted backing slices directly).
 //
@@ -287,8 +295,7 @@ func Equal[K comparable](a, b Set[K]) bool {
 		return false
 	}
 	for k := range a.Iterator {
-		// Reject NaN before calling Contains: SortedSet's binary search matches NaN with NaN, unlike ==.
-		if k != k || !b.Contains(k) {
+		if !predicateContains(b, k) {
 			return false
 		}
 	}
@@ -305,7 +312,8 @@ func ContainsSeq[K comparable](s Set[K], seq iter.Seq[K]) bool {
 	return true
 }
 
-// Disjoint returns true if the two sets have no elements in common.
+// Disjoint returns true if the two sets have no elements in common under Go's ==.
+// NaN never matches, even if both sets contain it.
 // If a implements Disjointer, its optimized Disjoint is used when it can handle b (e.g. two
 // BitSets AND their overlapping words).
 func Disjoint[K comparable](a, b Set[K]) bool {
@@ -315,7 +323,7 @@ func Disjoint[K comparable](a, b Set[K]) bool {
 		}
 	}
 	for k := range a.Iterator {
-		if b.Contains(k) {
+		if predicateContains(b, k) {
 			return false
 		}
 	}

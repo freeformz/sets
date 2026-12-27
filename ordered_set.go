@@ -36,8 +36,9 @@ type OrderedSet[M cmp.Ordered] interface {
 	NewEmptyOrdered() OrderedSet[M]
 }
 
-// EqualOrdered returns true if the two OrderedSets contain the same elements in the same order. [cmp.Compare] is used
-// to compare elements.
+// EqualOrdered returns true if the two OrderedSets have the same length and corresponding elements
+// compare equal under [cmp.Compare]. Unlike [Equal], it treats two NaNs as equal. Both functions
+// treat -0 and +0 as equal.
 func EqualOrdered[K cmp.Ordered](a, b OrderedSet[K]) bool {
 	// can't be equal if they don't have the same cardinality
 	if a.Cardinality() != b.Cardinality() {
